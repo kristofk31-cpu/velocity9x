@@ -86,7 +86,7 @@ $traceEnabled = -not $NoBootTrace
 $miniVddVbeCollect = ($familyManifest.Build.MiniVddVbeCollect -ne $false)
 & (Join-Path $PSScriptRoot "build-minivdd-skeleton.ps1") `
     -BuildId $BuildId -DdkRoot $DdkRoot -Family $Family `
-    -DisableVbeCollect:(-not $miniVddVbeCollect) -ModeSweep:$ModeSweep `
+    -DisableVbeCollect:$(-not $miniVddVbeCollect) -ModeSweep:$ModeSweep `
     -VgaReturn:$VgaReturn -NoDpms:$NoDpms -NoScreenSwitch:$NoScreenSwitch `
     -ScreenSwitchTrace:$ScreenSwitchTrace -ScreenSwitchQuiet:$ScreenSwitchQuiet `
     -VesaTrace:$VesaTrace -MonitorPowerTrial:$MonitorPowerTrial
