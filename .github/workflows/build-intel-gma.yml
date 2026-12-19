@@ -83,7 +83,7 @@ jobs:
         with:
           name: velocity9x-intel-gma-windows98
           path: |
-            packaging/output/intel-gma/**
+            build/win98se-intel-gma/**
             build/**
           if-no-files-found: error
           retention-days: 30
