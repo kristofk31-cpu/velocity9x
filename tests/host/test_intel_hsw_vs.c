@@ -294,38 +294,31 @@ static void vs_key(V9X_R3D_TNL_KEY *key, v9x_u32 model)
     key->texture_count = 2u;
 }
 
-/* The block's vec4 indices agree with the structure, at compile time. */
-typedef char vs_assert_vec4_0[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, model_view_projection) ==
-           V9X_R3D_TNL_VEC4_MVP * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_1[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, model_view) ==
-           V9X_R3D_TNL_VEC4_MODEL_VIEW * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_2[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, normal) ==
-           V9X_R3D_TNL_VEC4_NORMAL * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_3[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, texture[1]) ==
-           V9X_R3D_TNL_VEC4_TEXTURE(1u) * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_4[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, scene_ambient) ==
-           V9X_R3D_TNL_VEC4_SCENE_AMBIENT * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_5[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, viewer) ==
-           V9X_R3D_TNL_VEC4_VIEWER * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_6[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, material[1].power) ==
-           (V9X_R3D_TNL_VEC4_MATERIAL(1u) + V9X_R3D_TNL_MF_POWER) *
-               16u) ? 1 : -1];
-typedef char vs_assert_vec4_7[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, light[7].spot) ==
-           (V9X_R3D_TNL_VEC4_LIGHT(7u) + V9X_R3D_TNL_LF_SPOT) * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_8[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, fog) ==
-           V9X_R3D_TNL_VEC4_FOG * 16u) ? 1 : -1];
-typedef char vs_assert_vec4_9[
-    (offsetof(V9X_R3D_TNL_CONSTANTS, default_color[1]) ==
-           V9X_R3D_TNL_VEC4_DEFAULT(1u) * 16u) ? 1 : -1];
+/* MSVC's C compiler does not accept these offsetof expressions as
+ * integer constant expressions. Keep the same layout checks at test time. */
+static void test_vec4_layout(void)
+{
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, model_view_projection) ==
+           V9X_R3D_TNL_VEC4_MVP * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, model_view) ==
+           V9X_R3D_TNL_VEC4_MODEL_VIEW * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, normal) ==
+           V9X_R3D_TNL_VEC4_NORMAL * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, texture[1]) ==
+           V9X_R3D_TNL_VEC4_TEXTURE(1u) * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, scene_ambient) ==
+           V9X_R3D_TNL_VEC4_SCENE_AMBIENT * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, viewer) ==
+           V9X_R3D_TNL_VEC4_VIEWER * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, material[1].power) ==
+           (V9X_R3D_TNL_VEC4_MATERIAL(1u) + V9X_R3D_TNL_MF_POWER) * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, light[7].spot) ==
+           (V9X_R3D_TNL_VEC4_LIGHT(7u) + V9X_R3D_TNL_LF_SPOT) * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, fog) ==
+           V9X_R3D_TNL_VEC4_FOG * 16u);
+    VCHECK(offsetof(V9X_R3D_TNL_CONSTANTS, default_color[1]) ==
+           V9X_R3D_TNL_VEC4_DEFAULT(1u) * 16u);
+}
 
 /* Step 3's case: unlit, both colours. Only the four MVP rows are pushed,
  * two GRFs, as the position-only kernel reads. */
@@ -482,6 +475,7 @@ static void test_largest(void)
 unsigned int v9x_run_intel_hsw_vs_tests(void)
 {
     vs_failures = 0u;
+    test_vec4_layout();
     test_unlit();
     test_fog_and_texture();
     test_d3d_lights();
