@@ -1,0 +1,89 @@
+name: Build Intel HD 2000 release package
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag to attach the package to
+        required: true
+        default: test
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-intel-gma:
+    # The Win98 DDK is not redistributable with this public repository.
+    # Configure a trusted self-hosted Windows runner with Open Watcom + 98DDK.
+    runs-on: [self-hosted, windows, x64, velocity9x-build]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: release
+        shell: pwsh
+        run: |
+          $tag = if ('${{ github.event_name }}' -eq 'release') {
+            '${{ github.event.release.tag_name }}'
+          } else {
+            '${{ inputs.tag }}'
+          }
+          if ($tag -notmatch '^[A-Za-z0-9._+-]+$') {
+            throw "Invalid release tag: $tag"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "V9X_BUILD_ID=$tag" >> $env:GITHUB_ENV
+
+      - name: Verify Windows 98 build tools
+        shell: pwsh
+        run: |
+          if (-not $env:WATCOM) {
+            throw 'Open Watcom is missing. Set WATCOM on the self-hosted runner.'
+          }
+          $ddk = if ($env:V9X_DDK_ROOT) { $env:V9X_DDK_ROOT } else { 'C:\98DDK' }
+          if (-not (Test-Path (Join-Path $ddk 'lib\win98\DIBENG.LIB'))) {
+            throw "Windows 98 DDK DIBENG.LIB not found under $ddk. Set V9X_DDK_ROOT."
+          }
+          "V9X_DDK_ROOT=$ddk" >> $env:GITHUB_ENV
+          & (Join-Path $env:WATCOM 'binnt\wcc.exe') -? 2>&1 | Select-Object -First 1
+
+      - name: Apply HD 2000 source patch
+        shell: pwsh
+        run: |
+          git apply --check velocity9x-hd2000-0102.patch
+          git apply velocity9x-hd2000-0102.patch
+          ./scripts/update-backend-registry.ps1
+          ./scripts/check-tree.ps1
+
+      - name: Build Intel GMA package including HD 2000
+        shell: pwsh
+        run: |
+          ./scripts/build-active-package.ps1 -Family intel-gma -BuildId "$env:V9X_BUILD_ID" -DdkRoot "$env:V9X_DDK_ROOT"
+
+      - name: Verify package and create archive
+        shell: pwsh
+        run: |
+          $package = Join-Path $PWD 'build\win98se-intel-gma'
+          $required = @('V9XDISP.DRV', 'V9XMINI.VXD', 'VELOCITY9X.INF')
+          foreach ($name in $required) {
+            $file = Join-Path $package $name
+            if (-not (Test-Path $file -PathType Leaf)) {
+              throw "Package is missing required file: $name"
+            }
+          }
+          $archive = Join-Path $PWD "velocity9x-intel-gma-$env:V9X_BUILD_ID.zip"
+          Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -Force
+          "V9X_PACKAGE=$archive" >> $env:GITHUB_ENV
+
+      - name: Upload package to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          files: velocity9x-intel-gma-${{ steps.release.outputs.tag }}.zip
+          fail_on_unmatched_files: true
