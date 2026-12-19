@@ -116,12 +116,12 @@ if ($image -notmatch "DIBENG") {
 # an internal far call is fixed up to a real selector at load time, and a
 # MOVEABLE segment may be moved afterwards, leaving that selector stale.
 $codeAttributeLines = @($image -split "`r?`n" |
-    Where-Object { $_ -match '^\s*CODE\|' })
+    Where-Object { $_ -match '^\s*CODE\s*\|' })
 if ($codeAttributeLines.Count -eq 0) {
     throw "The Win16 DDI dump has no CODE segment attribute line."
 }
 foreach ($attributeLine in $codeAttributeLines) {
-    if ($attributeLine -notmatch "CODE\|FIXED\|SHARE\|PRELOAD") {
+    if ($attributeLine -notmatch "CODE\s*\|\s*FIXED\s*\|\s*SHARE\s*\|\s*PRELOAD") {
         throw ("A Win16 DDI code segment is not fixed, shared, and preloaded: " +
                $attributeLine.Trim())
     }
@@ -159,7 +159,7 @@ if ($codeAttributeLines.Count -ne $expectedCodeSegmentCount) {
            "A CodeSegment whose class name does not end in CODE links as a " +
            "non-executable DATA segment and faults on the first call into it.")
 }
-if ($image -notmatch "DATA\|FIXED\|(SHARE\|)?PRELOAD\|READWRITE") {
+if ($image -notmatch "DATA\s*\|\s*FIXED\s*\|\s*(SHARE\s*\|\s*)?PRELOAD\s*\|\s*READWRITE") {
     throw "The Win16 DDI data segment is not fixed and preloaded."
 }
 if ($image -notmatch "(?m)^DISPLAY\s+unknown ordinal 0000$") {
