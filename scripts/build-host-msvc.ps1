@@ -20,8 +20,8 @@ if ($cl -and $cl.Source -notmatch '\\VC\\Tools\\MSVC\\') {
     $cl = $null
 }
 if (-not $cl) {
-    $vswhere = Join-Path [Environment]::GetFolderPath('ProgramFilesX86') `
-        "Microsoft Visual Studio\Installer\vswhere.exe"
+    $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
+    $vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Path -LiteralPath $vswhere) {
         $vsRoot = & $vswhere -latest -products * `
             -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
