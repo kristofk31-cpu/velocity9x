@@ -63,11 +63,29 @@ static const V9X_HW16_MODE v9x_mga_modes[] = {
     { 1024u, 768u, 16u, 2048u, 0x0117u, 407, 203 }
 };
 
+/* Open Watcom supplies the real x86 port-I/O helpers in the Win98
+ * driver. The MSVC host-test build is a portable test harness, not a
+ * hardware runtime: keep these operations inert there so this translation
+ * unit can still participate in the family-table and diagnostics tests. */
+#if defined(_MSC_VER)
+static unsigned char v9x_mga_port_in(unsigned short port)
+{
+    (void)port;
+    return 0u;
+}
+
+static void v9x_mga_port_out(unsigned short port, unsigned char value)
+{
+    (void)port;
+    (void)value;
+}
+#else
 static unsigned char v9x_mga_port_in(unsigned short port);
 #pragma aux v9x_mga_port_in = "in al,dx" parm [dx] value [al] modify exact [al]
 
 static void v9x_mga_port_out(unsigned short port, unsigned char value);
 #pragma aux v9x_mga_port_out = "out dx,al" parm [dx] [al] modify exact []
+#endif
 
 /* CRTCEXT index and data, I/O 3DEh/3DFh (MGA-1064SG Developer Specification,
  * Table 3-4; the 2064W shares the core). CRTCEXT3 bit 7 is mgamode: clear,
