@@ -54,25 +54,106 @@ jobs:
           Copy-ToolFile "DIBENG.LIB" (Join-Path $ddkRoot "lib\\win98")
           Copy-ToolFile "ML.EXE" (Join-Path $ddkRoot "bin\\win98")
 
-          # A plain LINK.EXE may be the 16-bit segmented linker (5.60.339).
-          # The mini-VDD needs the 32-bit Windows 98 DDK VxD linker,
-          # distributed as BIN_LINK.EXE (5.12.8181).
-          $vxdLinker = $files | Where-Object { $_.Name -ieq "BIN_LINK.EXE" } | Select-Object -First 1
-          if (-not $vxdLinker) {
-            $candidate = $files | Where-Object { $_.Name -ieq "LINK.EXE" } | Select-Object -First 1
-            if ($candidate) {
-              $candidateVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($candidate.FullName).FileVersion
-              if ($candidateVersion -match '^5\\.12\\.8181') { $vxdLinker = $candidate }
+          # Obtain the missing 32-bit VxD linker from the archived Windows 98 DDK.
+          # The EXE is extracted only; it is never executed. Verify the extracted
+          # linker and its matching PDB DLL against their published SHA-256 hashes.
+          $fullDdkRoot = Join-Path $env:RUNNER_TEMP "velocity9x-full-ddk"
+          New-Item -ItemType Directory -Force -Path $fullDdkRoot | Out-Null
+          $ddkDownload = Join-Path $env:RUNNER_TEMP "win98ddk.exe"
+          Invoke-WebRequest -Uri "https://archive.org/download/tool-microsoft-ddk-wdk/win98ddk.exe" -OutFile $ddkDownload
+          if (-not (Test-Path -LiteralPath $ddkDownload) -or (Get-Item $ddkDownload).Length -lt 1000000) {
+            throw "The archived Windows 98 DDK download was incomplete."
+          }
+          & 7z x $ddkDownload "-o$fullDdkRoot" -y
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract the archived Windows 98 DDK executable." }
+
+          # Some DDK releases package component tools in a nested BINS_DDK archive.
+          $componentArchives = @(Get-ChildItem -LiteralPath $fullDdkRoot -File -Recurse |
+            Where-Object { $_.Name -match '^BINS_DDK\\.(EXE|CAB)          Copy-ToolFile "VMM.INC" (Join-Path $ddkRoot "inc\win98")
+          Copy-ToolFile "MINIVDD.INC" (Join-Path $ddkRoot "inc\win98")
+
+          "DDK_ROOT=$ddkRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "DDK files normalized. Open Watcom is provided by the official setup action."
+
+      - name: Apply HD 2000 source patch and validate registry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git apply --check velocity9x-hd2000-0102.patch
+          git apply velocity9x-hd2000-0102.patch
+          ./scripts/update-backend-registry.ps1
+          ./scripts/check-tree.ps1
+
+      - name: Initialize MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath ".\\scripts" -Filter "*.ps1" -File -Recurse | ForEach-Object FullName)
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              Write-Host "PowerShell parse errors in $file"
+              $errors | ForEach-Object { Write-Host ("Line {0}, column {1}: {2}" -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message) }
+              throw "PowerShell syntax validation failed for $file"
             }
+            Write-Host "PowerShell syntax OK: $file"
           }
-          if (-not $vxdLinker) {
-            $wrong = $files | Where-Object { $_.Name -ieq "LINK.EXE" } | Select-Object -First 1
-            $version = if ($wrong) { [Diagnostics.FileVersionInfo]::GetVersionInfo($wrong.FullName).FileVersion } else { "missing" }
-            throw "The archive lacks the 32-bit DDK VxD linker BIN_LINK.EXE (5.12.8181). LINK.EXE found: $version. The 5.60 segmented linker cannot link the mini-VDD."
+
+      - name: Build Intel GMA package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\scripts\build-active-package.ps1 -Family intel-gma -DdkRoot $env:DDK_ROOT -BuildId "gha-$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw "Intel GMA package build failed." }
+
+      - name: Upload Windows 98 driver package
+        uses: actions/upload-artifact@v4
+        with:
+          name: velocity9x-intel-gma-windows98
+          path: |
+            build/win98se-intel-gma/**
+            build/**
+          if-no-files-found: error
+          retention-days: 30
+ })
+          foreach ($archive in $componentArchives) {
+            $componentRoot = Join-Path $fullDdkRoot ("component-" + [guid]::NewGuid().ToString("N"))
+            New-Item -ItemType Directory -Force -Path $componentRoot | Out-Null
+            & 7z x $archive.FullName "-o$componentRoot" -y
+            if ($LASTEXITCODE -ne 0) { throw "Could not extract $($archive.Name)." }
           }
+
+          $vxdLinker = Get-ChildItem -LiteralPath $fullDdkRoot -File -Recurse |
+            Where-Object { $_.Name -ieq "BIN_LINK.EXE" -or $_.Name -ieq "LINK.EXE" } |
+            Where-Object {
+              $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              $h -eq "62a80af374052f78c82d7e1407b662646fc80425aa38b63ea6d67ee0ff3cd259"
+            } | Select-Object -First 1
+          $linkerDll = Get-ChildItem -LiteralPath $fullDdkRoot -File -Recurse |
+            Where-Object { $_.Name -ieq "BIN_MSPDB50.DLL" -or $_.Name -ieq "MSPDB50.DLL" } |
+            Where-Object {
+              $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              $h -eq "30ba958542770c0b4ccc6171ad9ce28ca8c2f2a61df5058f1cfdab122ee245e1"
+            } | Select-Object -First 1
+          if (-not $vxdLinker -or -not $linkerDll) {
+            $found = @(Get-ChildItem -LiteralPath $fullDdkRoot -File -Recurse | Select-Object -ExpandProperty FullName)
+            Write-Host "Files extracted from the archived DDK:"
+            $found | ForEach-Object { Write-Host $_ }
+            throw "The archived DDK did not contain the verified 32-bit VxD linker and matching MSPDB50.DLL."
+          }
+
           $linkTarget = Join-Path $ddkRoot "bin\\LINK.EXE"
+          $dllTarget = Join-Path $ddkRoot "bin\\MSPDB50.DLL"
           New-Item -ItemType Directory -Force -Path (Split-Path $linkTarget -Parent) | Out-Null
           Copy-Item -LiteralPath $vxdLinker.FullName -Destination $linkTarget -Force
+          Copy-Item -LiteralPath $linkerDll.FullName -Destination $dllTarget -Force
+          Write-Host "Using verified Windows 98 DDK VxD linker: $($vxdLinker.FullName)"
           Copy-ToolFile "VMM.INC" (Join-Path $ddkRoot "inc\win98")
           Copy-ToolFile "MINIVDD.INC" (Join-Path $ddkRoot "inc\win98")
 
