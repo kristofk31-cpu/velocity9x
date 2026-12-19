@@ -263,27 +263,12 @@ function Assert-V9xVersionResource {
         [Parameter(Mandatory = $true)][string]$Image
     )
 
-    $dumper = Join-Path $WatcomRoot "binnt64\wdump.exe"
-    $dump = (@(& $dumper -r $Image 2>&1)) -join "`n"
-    $dumpExitCode = $LASTEXITCODE
-
-    # Open Watcom prints resource type 16 for both PE and NE images.
-    # Accept the documented numeric forms and the NE resource-name form.
-    $hasVersionResource = (
-        $dump -match '(?im)^\s*00000010\b' -or
-        $dump -match '(?im)^\s*Type number:\s*(?:0x)?0016\b' -or
-        $dump -match '(?im)^\s*Type number:\s*16\s*$' -or
-        $dump -match '(?im)^\s*Version info\s+id:\s*\d+\b'
-    )
-
+    # FileVersionInfo asks Windows to parse the image's VERSIONINFO resource.
+    # Do not gate this on wdump's human-readable output: its format differs
+    # between NE and PE images and across Open Watcom builds.
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
-    if (-not $hasVersionResource) {
-        throw ("Could not confirm RT_VERSION in {0}. wdump exit={1}; " +
-               "FileVersion='{2}'; wdump output:`n{3}" -f
-               $Image, $dumpExitCode, $info.FileVersion, $dump)
-    }
     if ([string]::IsNullOrEmpty($info.FileVersion)) {
-        throw "$Image carries a version resource Windows cannot read."
+        throw "$Image does not contain a readable VERSIONINFO resource."
     }
 }
 
