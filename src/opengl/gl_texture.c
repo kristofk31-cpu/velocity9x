@@ -2022,20 +2022,40 @@ void v9x_gl_tex_fit_cpu(V9X_GL_TEXTURES *textures, GLuint name,
                         V9X_R3D_ABI_TEXTURE *texture,
                         V9X_R3D_ABI_LEVEL *scratch)
 {
+    V9X_GL_TEXOBJ *object;
+    v9x_u32 count;
     v9x_u32 level;
 
     if (texture == 0 || scratch == 0 ||
-        texture->storage != V9X_R3D_ABI_TEXTURE_CPU ||
-        texture->level_count == 0ul ||
-        texture->level_count > V9X_GL_TEXTURE_LEVELS ||
-        (texture->levels[0].width <= V9X_GL_TEXTURE_CPU_MAX &&
-         texture->levels[0].height <= V9X_GL_TEXTURE_CPU_MAX)) {
+        texture->storage != V9X_R3D_ABI_TEXTURE_CPU) {
         return;
     }
-    for (level = 0ul; level < texture->level_count; ++level) {
-        scratch[level] = texture->levels[level];
+
+    /* The hardware fit may already have replaced texture->levels[0].pixels
+     * with object->reduced and may have shortened the visible mip chain.
+     * CPU fitting is independent: always start from the object's original
+     * images, never from (or free beneath) the hardware reduction. */
+    object = v9x_gl_texobj_find(textures, name);
+    if (object == 0) {
+        return;
+    }
+    count = v9x_gl_tex_complete(object);
+    if (count == 0ul || count > V9X_GL_TEXTURE_LEVELS ||
+        (object->levels[0].width <= V9X_GL_TEXTURE_CPU_MAX &&
+         object->levels[0].height <= V9X_GL_TEXTURE_CPU_MAX)) {
+        return;
+    }
+
+    for (level = 0ul; level < count; ++level) {
+        scratch[level].pixels = object->levels[level].texels;
+        scratch[level].width = object->levels[level].width;
+        scratch[level].height = object->levels[level].height;
+        scratch[level].pitch = object->levels[level].width * 2ul;
+        scratch[level].bytes = object->levels[level].width *
+                               object->levels[level].height * 2ul;
     }
     texture->levels = scratch;
+    texture->level_count = count;
     v9x_gl_tex_fit_named(textures, name, texture, scratch,
                          V9X_GL_TEXTURE_CPU_MAX);
 }
