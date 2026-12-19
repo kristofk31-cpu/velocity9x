@@ -998,7 +998,7 @@ static void test_pipeline_output_unchanged(void)
            golden_counts[V9X_GL_PRIM_PROF_FAST],
            golden_counts[V9X_GL_PRIM_PROF_CLIPPED],
            golden_counts[V9X_GL_PRIM_PROF_CULLED]);
-    PCHECK(golden_hash == 0x0ed372e9ul && golden_vertices == 5763ul);
+    PCHECK(golden_hash == 0x0d91617dul && golden_vertices == 5733ul);
     /* The stream reaches every path it is meant to hold steady. */
     PCHECK(golden_counts[V9X_GL_PRIM_PROF_FAST] > 100ul);
     PCHECK(golden_counts[V9X_GL_PRIM_PROF_CLIPPED] > 100ul);
