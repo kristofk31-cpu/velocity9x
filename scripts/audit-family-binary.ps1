@@ -106,7 +106,8 @@ foreach ($requiredExport in $requiredExports) {
     }
 }
 
-$image = (& $dumper "-e" $driverPath 2>&1) -join "`n"
+ # -e dumps executable metadata; -a is separately required for the NE segment table.
+$image = (& $dumper "-a" "-e" $driverPath 2>&1) -join "`n"
 if ($image -notmatch "DIBENG") {
     throw "The Win16 DDI output does not import the DIB Engine."
 }
