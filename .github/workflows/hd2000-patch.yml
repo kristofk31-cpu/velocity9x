@@ -5,6 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Keep only the newest push's test run; rapid fix commits should not leave
+# several stale runs competing for the same hosted runner.
+concurrency:
+  group: hd2000-patch-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   patch-and-host-tests:
     runs-on: windows-latest
