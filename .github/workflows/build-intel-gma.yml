@@ -23,51 +23,45 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract supplied Windows 98 DDK and Open Watcom tools
+      - name: Extract and normalize supplied Windows 98 DDK and Open Watcom tools
         shell: pwsh
         run: |
-          if (-not (Test-Path -LiteralPath "Desktop.rar")) {
-            throw "Desktop.rar is missing from the repository root."
-          }
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path -LiteralPath "Desktop.rar")) { throw "Desktop.rar is missing." }
           $inputRoot = Join-Path $env:RUNNER_TEMP "velocity9x-inputs"
-          New-Item -ItemType Directory -Force -Path $inputRoot | Out-Null
+          $watcomRoot = Join-Path $env:RUNNER_TEMP "velocity9x-watcom"
+          $ddkRoot = Join-Path $env:RUNNER_TEMP "velocity9x-ddk"
+          New-Item -ItemType Directory -Force -Path $inputRoot,$watcomRoot,$ddkRoot | Out-Null
           & 7z x "Desktop.rar" "-o$inputRoot" -y
           if ($LASTEXITCODE -ne 0) { throw "Could not extract Desktop.rar." }
+          $files = @(Get-ChildItem -LiteralPath $inputRoot -File -Recurse)
+          Write-Host "Extracted archive files:"
+          $files | ForEach-Object { Write-Host $_.FullName }
 
-          $wcc = Get-ChildItem -LiteralPath $inputRoot -Filter wcc.exe -File -Recurse |
-            Select-Object -First 1
-          $ml = Get-ChildItem -LiteralPath $inputRoot -Filter ML.EXE -File -Recurse |
-            Select-Object -First 1
-          if (-not $wcc) { throw "wcc.exe was not found in Desktop.rar." }
-          if (-not $ml) {
-            Write-Host "Archive contents:"
-            Get-ChildItem -LiteralPath $inputRoot -File -Recurse | ForEach-Object { Write-Host $_.FullName }
-            throw "ML.EXE was not found anywhere in Desktop.rar."
+          function Copy-ToolFile([string]$name, [string]$destination) {
+            $found = $files | Where-Object { $_.Name -ieq $name } | Select-Object -First 1
+            if (-not $found) { throw "Required archive file '$name' was not found." }
+            $target = Join-Path $destination $name
+            New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
+            Copy-Item -LiteralPath $found.FullName -Destination $target -Force
           }
 
-          $env:WATCOM = Split-Path (Split-Path $wcc.FullName -Parent) -Parent
-          $env:DDK_ROOT = Split-Path (Split-Path (Split-Path $ml.FullName -Parent) -Parent) -Parent
-          "WATCOM=$env:WATCOM" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "DDK_ROOT=$env:DDK_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "PATH=$env:WATCOM\binnt64;$env:WATCOM\binnt;$env:PATH" |
-            Out-File -FilePath $env:GITHUB_ENV -Append
+          Copy-ToolFile "wcc.exe" (Join-Path $watcomRoot "binnt")
+          Copy-ToolFile "wasm.exe" (Join-Path $watcomRoot "binnt")
+          Copy-ToolFile "wlink.exe" (Join-Path $watcomRoot "binnt")
+          Copy-ToolFile "wdump.exe" (Join-Path $watcomRoot "binnt64")
+          Copy-ToolFile "wdis.exe" (Join-Path $watcomRoot "binnt64")
+          Copy-ToolFile "clibc.lib" (Join-Path $watcomRoot "lib286\win")
+          Copy-ToolFile "DIBENG.LIB" (Join-Path $ddkRoot "lib\win98")
+          Copy-ToolFile "ML.EXE" (Join-Path $ddkRoot "bin\win98")
+          Copy-ToolFile "LINK.EXE" (Join-Path $ddkRoot "bin")
+          Copy-ToolFile "VMM.INC" (Join-Path $ddkRoot "inc\win98")
+          Copy-ToolFile "MINIVDD.INC" (Join-Path $ddkRoot "inc\win98")
 
-          $required = @(
-            "$env:WATCOM\binnt\wcc.exe",
-            "$env:WATCOM\binnt\wasm.exe",
-            "$env:WATCOM\binnt\wlink.exe",
-            "$env:WATCOM\binnt64\wdump.exe",
-            "$env:WATCOM\binnt64\wdis.exe",
-            "$env:WATCOM\lib286\win\clibc.lib",
-            "$env:DDK_ROOT\lib\win98\DIBENG.LIB",
-            "$env:DDK_ROOT\bin\win98\ML.EXE",
-            "$env:DDK_ROOT\bin\LINK.EXE",
-            "$env:DDK_ROOT\inc\win98\VMM.INC",
-            "$env:DDK_ROOT\inc\win98\MINIVDD.INC"
-          )
-          $missing = @($required | Where-Object { -not (Test-Path -LiteralPath $_) })
-          if ($missing.Count) { throw "Archive is missing required inputs: $($missing -join ', ')" }
-          Write-Host "Open Watcom and Windows 98 DDK inputs verified."
+          "WATCOM=$watcomRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DDK_ROOT=$ddkRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "PATH=$watcomRoot\binnt64;$watcomRoot\binnt;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Toolchain files normalized into the expected directory layout."
 
       - name: Initialize MSVC
         uses: ilammy/msvc-dev-cmd@v1
