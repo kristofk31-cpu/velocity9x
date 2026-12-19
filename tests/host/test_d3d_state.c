@@ -78,6 +78,9 @@ static void test_every_field_routes(void)
     V9X_R3D_DRAW draw;
 
     memset(&draw, 0xAA, sizeof(draw));
+    /* memset repeats AA in every pointer byte; use the same explicit
+     * 32-bit sentinel on both 32-bit and 64-bit host test builds. */
+    draw.texture.object = (void *)0xAAAAAAAAul;
     raw.z_enable = 101ul; raw.z_write = 102ul; raw.z_func = 103ul;
     raw.alpha_blend_enable = 104ul; raw.src_blend = 105ul; raw.dest_blend = 106ul;
     raw.texture_min = 107ul; raw.texture_mag = 108ul; raw.texture_blend = 109ul;
