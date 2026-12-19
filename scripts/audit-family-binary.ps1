@@ -168,6 +168,9 @@ if ($codeAttributeLines.Count -ne $expectedCodeSegmentCount) {
            "non-executable DATA segment and faults on the first call into it.")
 }
 if ($image -notmatch "DATA\s*\|\s*FIXED\s*\|\s*(SHARE\s*\|\s*)?PRELOAD\s*\|\s*READWRITE") {
+    Write-Host "=== BEGIN wdump data-segment diagnostic ==="
+    foreach ($dumpLine in ($image -split "`r?`n")) { Write-Host $dumpLine }
+    Write-Host "=== END wdump data-segment diagnostic ==="
     throw "The Win16 DDI data segment is not fixed and preloaded."
 }
 if ($image -notmatch "(?m)^\s*0:\s+DISPLAY\s*$") {
