@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/build-intel-gma.yml"
       - "Desktop.rar"
+      - "velocity9x-hd2000-0102.patch"
       - "scripts/**"
       - "src/**"
       - "include/**"
@@ -58,6 +59,15 @@ jobs:
 
           "DDK_ROOT=$ddkRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "DDK files normalized. Open Watcom is provided by the official setup action."
+
+      - name: Apply HD 2000 source patch and validate registry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git apply --check velocity9x-hd2000-0102.patch
+          git apply velocity9x-hd2000-0102.patch
+          ./scripts/update-backend-registry.ps1
+          ./scripts/check-tree.ps1
 
       - name: Initialize MSVC
         uses: ilammy/msvc-dev-cmd@v1
