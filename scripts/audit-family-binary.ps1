@@ -119,7 +119,9 @@ if ($image -notmatch "DIBENG") {
 $codeAttributeLines = @($image -split "`r?`n" |
     Where-Object { $_ -match '^\s*CODE\s*\|' })
 if ($codeAttributeLines.Count -eq 0) {
-    throw "The Win16 DDI dump has no CODE segment attribute line."
+    Write-Output "=== wdump -a -e output for $driverPath ==="
+    Write-Output $image
+    throw "The Win16 DDI dump has no CODE segment attribute line; raw dump is printed above."
 }
 foreach ($attributeLine in $codeAttributeLines) {
     if ($attributeLine -notmatch "CODE\s*\|\s*FIXED\s*\|\s*SHARE\s*\|\s*PRELOAD") {
