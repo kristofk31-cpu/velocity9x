@@ -267,10 +267,40 @@ function Assert-V9xVersionResource {
     $dump = (@(& $dumper -r $Image 2>&1)) -join "`n"
     # wdump lists a PE resource type as 8 hex digits at the start of a line
     # and an NE one as "Type number: 16".
-    if ($LASTEXITCODE -ne 0 -or
-        ($dump -notmatch '(?m)^00000010\s' -and
-         $dump -notmatch '(?m)^\s*Type number: 16\s*$')) {
-        throw "$Image carries no version resource after wrc."
+    $dumpExitCode = $LASTEXITCODE
+    $hasVersionResource = (
+        $dump -match '(?im)^\s*00000010\b' -or
+        $dump -match '(?im)^\s*Type number:\s*(?:0x)?0016\b' -or
+        $dump -match '(?im)^\s*Type number:\s*16\s*
+    # Present is not readable: a resource whose lengths disagree is there
+    # for wdump and empty for Windows (V9XDISP.DRV until 2026-10-03).
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
+    if ([string]::IsNullOrEmpty($info.FileVersion)) {
+        throw "$Image carries a version resource Windows cannot read."
+    }
+}
+
+function Get-V9xProductVersion {
+    param(
+        [Parameter(Mandatory = $true)][string]$RepoRoot
+    )
+
+    $headerPath = Join-Path $RepoRoot "include\velocity9x\build.h"
+    $header = Get-Content -LiteralPath $headerPath -Raw
+    $match = [regex]::Match(
+        $header, '(?m)^#define\s+V9X_VERSION_STRING\s+"([^"]+)"\s*$')
+    if (-not $match.Success) {
+        throw "Could not read V9X_VERSION_STRING from $headerPath."
+    }
+    return $match.Groups[1].Value
+}
+
+    )
+    if ($dumpExitCode -ne 0 -or -not $hasVersionResource) {
+        $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
+        throw ("Could not confirm RT_VERSION in {0}. wdump exit={1}; " +
+               "FileVersion='{2}'; wdump output:`n{3}" -f
+               $Image, $dumpExitCode, $versionInfo.FileVersion, $dump)
     }
     # Present is not readable: a resource whose lengths disagree is there
     # for wdump and empty for Windows (V9XDISP.DRV until 2026-10-03).
