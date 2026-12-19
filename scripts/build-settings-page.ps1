@@ -192,13 +192,68 @@ foreach ($export in @("DllGetClassObject", "DllCanUnloadNow",
         throw "The settings page does not export $export."
     }
 }
-# PE resources are listed by numeric type: 2 = RT_BITMAP id 101 (0x65),
-# 5 = RT_DIALOG id 2000 (0x7D0).
-$resourceDump = (@(& $dumper -r $library 2>&1)) -join "`n"
-if ($LASTEXITCODE -ne 0 -or
-    $resourceDump -notmatch '(?m)^00000002\s+00000065' -or
-    $resourceDump -notmatch '(?m)^00000005\s+000007D0') {
-    throw "The settings page is missing its dialog or logo resource."
+# Validate the actual PE resource directory rather than parsing wdump's
+# human-readable output. wdump changes its resource-table formatting between
+# Open Watcom releases, while the PE directory layout is stable.
+function Test-PeResourceId {
+    param([byte[]]$Image, [int]$ResourceType, [int]$ResourceId)
+
+    $pe = [BitConverter]::ToInt32($Image, 0x3c)
+    if ($pe -lt 0 -or $pe + 24 -gt $Image.Length) { return $false }
+    if ([BitConverter]::ToUInt32($Image, $pe) -ne 0x00004550) { return $false }
+    $sectionCount = [BitConverter]::ToUInt16($Image, $pe + 6)
+    $optionalSize = [BitConverter]::ToUInt16($Image, $pe + 20)
+    $optional = $pe + 24
+    $magic = [BitConverter]::ToUInt16($Image, $optional)
+    if ($magic -eq 0x10b) { $directoryBase = $optional + 96 }
+    elseif ($magic -eq 0x20b) { $directoryBase = $optional + 112 }
+    else { return $false }
+    $resourceRva = [BitConverter]::ToUInt32($Image, $directoryBase + 16)
+    if ($resourceRva -eq 0) { return $false }
+
+    $sectionTable = $optional + $optionalSize
+    $resourceOffset = -1
+    for ($i = 0; $i -lt $sectionCount; $i++) {
+        $section = $sectionTable + (40 * $i)
+        $virtualSize = [BitConverter]::ToUInt32($Image, $section + 8)
+        $virtualAddress = [BitConverter]::ToUInt32($Image, $section + 12)
+        $rawSize = [BitConverter]::ToUInt32($Image, $section + 16)
+        $rawPointer = [BitConverter]::ToUInt32($Image, $section + 20)
+        $span = [Math]::Max([double]$virtualSize, [double]$rawSize)
+        if ($resourceRva -ge $virtualAddress -and
+            $resourceRva -lt ($virtualAddress + $span)) {
+            $resourceOffset = [int]($rawPointer + $resourceRva - $virtualAddress)
+            break
+        }
+    }
+    if ($resourceOffset -lt 0 -or $resourceOffset + 16 -gt $Image.Length) {
+        return $false
+    }
+
+    # IMAGE_RESOURCE_DIRECTORY entries are relative to the resource root.
+    $rootCount = [BitConverter]::ToUInt16($Image, $resourceOffset + 14)
+    for ($i = 0; $i -lt $rootCount; $i++) {
+        $entry = $resourceOffset + 16 + (8 * $i)
+        $name = [BitConverter]::ToUInt32($Image, $entry)
+        if (($name -band 0x80000000) -ne 0 -or $name -ne $ResourceType) {
+            continue
+        }
+        $child = $resourceOffset + ([BitConverter]::ToUInt32($Image, $entry + 4) -band 0x7fffffff)
+        if ($child -lt 0 -or $child + 16 -gt $Image.Length) { return $false }
+        $idCount = [BitConverter]::ToUInt16($Image, $child + 14)
+        for ($j = 0; $j -lt $idCount; $j++) {
+            $idEntry = $child + 16 + (8 * $j)
+            $idName = [BitConverter]::ToUInt32($Image, $idEntry)
+            if (($idName -band 0x80000000) -eq 0 -and $idName -eq $ResourceId) {
+                return $true
+            }
+        }
+    }
+    return $false
+}
+if (-not (Test-PeResourceId -Image $bytes -ResourceType 2 -ResourceId 101) -or
+    -not (Test-PeResourceId -Image $bytes -ResourceType 5 -ResourceId 2000)) {
+    throw "The settings page is missing dialog resource 2000 or bitmap resource 101."
 }
 Assert-V9xVersionResource -WatcomRoot $watcomRoot -Image $library
 $dllNames = [regex]::Matches($dumpText, "DLL name = <([^>]+)>") |
