@@ -19,8 +19,13 @@
 /* The 16-bit family tables are included here only for host-side data checks.
  * Their Watcom calling-convention keyword has no meaning in the MSVC host
  * executable; the stand-in functions below are never called through it. */
-#if defined(_MSC_VER) && !defined(__pascal)
+#if defined(_MSC_VER)
+#ifndef __far
+#define __far
+#endif
+#ifndef __pascal
 #define __pascal
+#endif
 #endif
 
 /* The vm family's set_mode slot (hw16.h). Defined for every table here:
