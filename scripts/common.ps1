@@ -265,15 +265,45 @@ function Assert-V9xVersionResource {
 
     $dumper = Join-Path $WatcomRoot "binnt64\wdump.exe"
     $dump = (@(& $dumper -r $Image 2>&1)) -join "`n"
-    # wdump lists a PE resource type as 8 hex digits at the start of a line
-    # and an NE one as "Type number: 16".
+    # PE dumps identify RT_VERSION by numeric type 00000010. NE dumps
+    # identify it by the resource name "Version info"; wdump may return
+    # exit code 1 for a valid NE image after printing the complete table.
     $dumpExitCode = $LASTEXITCODE
     $hasVersionResource = (
         $dump -match '(?im)^\s*00000010\b' -or
         $dump -match '(?im)^\s*Type number:\s*(?:0x)?0016\b' -or
-        $dump -match '(?im)^\s*Type number:\s*16\s*$'
+        $dump -match '(?im)^\s*Type number:\s*16\s*
+        $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
+        throw ("Could not confirm RT_VERSION in {0}. wdump exit={1}; " +
+               "FileVersion='{2}'; wdump output:`n{3}" -f
+               $Image, $dumpExitCode, $versionInfo.FileVersion, $dump)
+    }
+    # Present is not readable: a resource whose lengths disagree is there
+    # for wdump and empty for Windows (V9XDISP.DRV until 2026-10-03).
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
+    if ([string]::IsNullOrEmpty($info.FileVersion)) {
+        throw "$Image carries a version resource Windows cannot read."
+    }
+}
+
+function Get-V9xProductVersion {
+    param(
+        [Parameter(Mandatory = $true)][string]$RepoRoot
     )
-    if ($dumpExitCode -ne 0 -or -not $hasVersionResource) {
+
+    $headerPath = Join-Path $RepoRoot "include\velocity9x\build.h"
+    $header = Get-Content -LiteralPath $headerPath -Raw
+    $match = [regex]::Match(
+        $header, '(?m)^#define\s+V9X_VERSION_STRING\s+"([^"]+)"\s*$')
+    if (-not $match.Success) {
+        throw "Could not read V9X_VERSION_STRING from $headerPath."
+    }
+    return $match.Groups[1].Value
+}
+ -or
+        $dump -match '(?im)^\s*Version info\s+id:\s*\d+\b'
+    )
+    if (-not $hasVersionResource) {
         $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
         throw ("Could not confirm RT_VERSION in {0}. wdump exit={1}; " +
                "FileVersion='{2}'; wdump output:`n{3}" -f
