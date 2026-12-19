@@ -19,6 +19,9 @@
 #include "velocity9x/backend.h"
 #include "velocity9x/intel16.h"
 
+/* Used by pointer in prototypes before its full definition below. */
+struct v9x_i9xx_texture;
+
 /* ------------------------------------------------------------------ */
 /* Command opcodes. Audit section 4, 5, 6, 7.                          */
 /* ------------------------------------------------------------------ */
