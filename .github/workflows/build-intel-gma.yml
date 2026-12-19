@@ -23,15 +23,19 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract and normalize supplied Windows 98 DDK and Open Watcom tools
+      - name: Set up official Open Watcom 2.0
+        uses: open-watcom/setup-watcom@v1
+        with:
+          version: "2.0"
+
+      - name: Extract and normalize supplied Windows 98 DDK files
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           if (-not (Test-Path -LiteralPath "Desktop.rar")) { throw "Desktop.rar is missing." }
           $inputRoot = Join-Path $env:RUNNER_TEMP "velocity9x-inputs"
-          $watcomRoot = Join-Path $env:RUNNER_TEMP "velocity9x-watcom"
           $ddkRoot = Join-Path $env:RUNNER_TEMP "velocity9x-ddk"
-          New-Item -ItemType Directory -Force -Path $inputRoot,$watcomRoot,$ddkRoot | Out-Null
+          New-Item -ItemType Directory -Force -Path $inputRoot,$ddkRoot | Out-Null
           & 7z x "Desktop.rar" "-o$inputRoot" -y
           if ($LASTEXITCODE -ne 0) { throw "Could not extract Desktop.rar." }
           $files = @(Get-ChildItem -LiteralPath $inputRoot -File -Recurse)
@@ -46,22 +50,14 @@ jobs:
             Copy-Item -LiteralPath $found.FullName -Destination $target -Force
           }
 
-          Copy-ToolFile "wcc.exe" (Join-Path $watcomRoot "binnt")
-          Copy-ToolFile "wasm.exe" (Join-Path $watcomRoot "binnt")
-          Copy-ToolFile "wlink.exe" (Join-Path $watcomRoot "binnt")
-          Copy-ToolFile "wdump.exe" (Join-Path $watcomRoot "binnt64")
-          Copy-ToolFile "wdis.exe" (Join-Path $watcomRoot "binnt64")
-          Copy-ToolFile "clibc.lib" (Join-Path $watcomRoot "lib286\win")
           Copy-ToolFile "DIBENG.LIB" (Join-Path $ddkRoot "lib\win98")
           Copy-ToolFile "ML.EXE" (Join-Path $ddkRoot "bin\win98")
           Copy-ToolFile "LINK.EXE" (Join-Path $ddkRoot "bin")
           Copy-ToolFile "VMM.INC" (Join-Path $ddkRoot "inc\win98")
           Copy-ToolFile "MINIVDD.INC" (Join-Path $ddkRoot "inc\win98")
 
-          "WATCOM=$watcomRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DDK_ROOT=$ddkRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "PATH=$watcomRoot\binnt64;$watcomRoot\binnt;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Write-Host "Toolchain files normalized into the expected directory layout."
+          Write-Host "DDK files normalized. Open Watcom is provided by the official setup action."
 
       - name: Initialize MSVC
         uses: ilammy/msvc-dev-cmd@v1
