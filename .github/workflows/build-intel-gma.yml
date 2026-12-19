@@ -51,9 +51,28 @@ jobs:
             Copy-Item -LiteralPath $found.FullName -Destination $target -Force
           }
 
-          Copy-ToolFile "DIBENG.LIB" (Join-Path $ddkRoot "lib\win98")
-          Copy-ToolFile "ML.EXE" (Join-Path $ddkRoot "bin\win98")
-          Copy-ToolFile "LINK.EXE" (Join-Path $ddkRoot "bin")
+          Copy-ToolFile "DIBENG.LIB" (Join-Path $ddkRoot "lib\\win98")
+          Copy-ToolFile "ML.EXE" (Join-Path $ddkRoot "bin\\win98")
+
+          # A plain LINK.EXE may be the 16-bit segmented linker (5.60.339).
+          # The mini-VDD needs the 32-bit Windows 98 DDK VxD linker,
+          # distributed as BIN_LINK.EXE (5.12.8181).
+          $vxdLinker = $files | Where-Object { $_.Name -ieq "BIN_LINK.EXE" } | Select-Object -First 1
+          if (-not $vxdLinker) {
+            $candidate = $files | Where-Object { $_.Name -ieq "LINK.EXE" } | Select-Object -First 1
+            if ($candidate) {
+              $candidateVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($candidate.FullName).FileVersion
+              if ($candidateVersion -match '^5\\.12\\.8181') { $vxdLinker = $candidate }
+            }
+          }
+          if (-not $vxdLinker) {
+            $wrong = $files | Where-Object { $_.Name -ieq "LINK.EXE" } | Select-Object -First 1
+            $version = if ($wrong) { [Diagnostics.FileVersionInfo]::GetVersionInfo($wrong.FullName).FileVersion } else { "missing" }
+            throw "The archive lacks the 32-bit DDK VxD linker BIN_LINK.EXE (5.12.8181). LINK.EXE found: $version. The 5.60 segmented linker cannot link the mini-VDD."
+          }
+          $linkTarget = Join-Path $ddkRoot "bin\\LINK.EXE"
+          New-Item -ItemType Directory -Force -Path (Split-Path $linkTarget -Parent) | Out-Null
+          Copy-Item -LiteralPath $vxdLinker.FullName -Destination $linkTarget -Force
           Copy-ToolFile "VMM.INC" (Join-Path $ddkRoot "inc\win98")
           Copy-ToolFile "MINIVDD.INC" (Join-Path $ddkRoot "inc\win98")
 
