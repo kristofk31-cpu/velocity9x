@@ -265,63 +265,23 @@ function Assert-V9xVersionResource {
 
     $dumper = Join-Path $WatcomRoot "binnt64\wdump.exe"
     $dump = (@(& $dumper -r $Image 2>&1)) -join "`n"
-    # PE dumps identify RT_VERSION by numeric type 00000010. NE dumps
-    # identify it by the resource name "Version info"; wdump may return
-    # exit code 1 for a valid NE image after printing the complete table.
     $dumpExitCode = $LASTEXITCODE
+
+    # Open Watcom prints resource type 16 for both PE and NE images.
+    # Accept the documented numeric forms and the NE resource-name form.
     $hasVersionResource = (
         $dump -match '(?im)^\s*00000010\b' -or
         $dump -match '(?im)^\s*Type number:\s*(?:0x)?0016\b' -or
-        $dump -match '(?im)^\s*Type number:\s*16\s* -or
+        $dump -match '(?im)^\s*Type number:\s*16\s*$' -or
         $dump -match '(?im)^\s*Version info\s+id:\s*\d+\b'
     )
+
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
     if (-not $hasVersionResource) {
-        $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
         throw ("Could not confirm RT_VERSION in {0}. wdump exit={1}; " +
                "FileVersion='{2}'; wdump output:`n{3}" -f
-               $Image, $dumpExitCode, $versionInfo.FileVersion, $dump)
+               $Image, $dumpExitCode, $info.FileVersion, $dump)
     }
-    # Present is not readable: a resource whose lengths disagree is there
-    # for wdump and empty for Windows.
-    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
-    if ([string]::IsNullOrEmpty($info.FileVersion)) {
-        throw "$Image carries a version resource Windows cannot read."
-    }
-}
-
-function Get-V9xProductVersion {
-    param(
-        [Parameter(Mandatory = $true)][string]$RepoRoot
-    )
-
-    $headerPath = Join-Path $RepoRoot "include\velocity9x\build.h"
-    if (-not (Test-Path -LiteralPath $headerPath)) {
-        throw "Version header is missing: $headerPath"
-    }
-
-    $header = Get-Content -LiteralPath $headerPath -Raw
-    $match = [regex]::Match(
-        $header,
-        '(?m)^\s*#define\s+V9X_VERSION_STRING\s+"([^"]+)"\s*$'
-    )
-    if (-not $match.Success) {
-        throw "Could not read V9X_VERSION_STRING from $headerPath."
-    }
-
-    return $match.Groups[1].Value
-}
- -or
-        $dump -match '(?im)^\\s*Version info\\s+id:\\s*\\d+\\b'
-    )
-    if (-not $hasVersionResource) {
-        $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
-        throw ("Could not confirm RT_VERSION in {0}. wdump exit={1}; " +
-               "FileVersion='{2}'; wdump output:`n{3}" -f
-               $Image, $dumpExitCode, $versionInfo.FileVersion, $dump)
-    }
-    # Present is not readable: a resource whose lengths disagree is there
-    # for wdump and empty for Windows.
-    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Image)
     if ([string]::IsNullOrEmpty($info.FileVersion)) {
         throw "$Image carries a version resource Windows cannot read."
     }
