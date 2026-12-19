@@ -183,7 +183,12 @@ $linkLines = @(
     "option caseexact",
     "option oneautodata",
     "option heapsize=1024",
-    "segment type data preload fixed",
+    # Fix the actual compiler-generated automatic data segment by name.
+    # The generic TYPE DATA rule did not override its NE MOVABLE attribute
+    # under oneautodata; wdump exposed that the driver would otherwise load
+    # with a movable DGROUP even though the audit requires a fixed DDI image.
+    "segment type DATA preload fixed",
+    "segment '_DATA' preload fixed",
     "segment '_TEXT' preload fixed shared"
 )
 # One line per distinct extra code segment, in manifest order so the link is
