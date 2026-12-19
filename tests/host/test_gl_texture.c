@@ -1005,28 +1005,34 @@ static void test_large_textures(void)
     unsigned int i;
 
     for (i = 0u; i < 3u; ++i) {
+        printf("  LARGE: case %u start\\n", i);
         fresh(&s, &t);
         v9x_gl_textures_set_size_max(&t, 2048ul);
         v9x_gl_state_enable(&s, V9X_GL_TEXTURE_2D, 1);
+        printf("  LARGE: image %ldx%ld\\n", (long)sizes[i][0], (long)sizes[i][1]);
         v9x_gl_tex_image_2d(&s, &t, V9X_GL_TEXTURE_2D, 0, 4, sizes[i][0],
                             sizes[i][1], 0, V9X_GL_RGBA,
                             V9X_GL_UNSIGNED_BYTE, 0);
         TCHECK(v9x_gl_state_get_error(&s) == V9X_GL_NO_ERROR);
         v9x_gl_tex_parameter(&s, &t, V9X_GL_TEXTURE_2D,
                              V9X_GL_TEXTURE_MIN_FILTER, (GLint)V9X_GL_LINEAR);
+        printf("  LARGE: describe\\n");
         v9x_gl_tex_describe(&s, &t, &d, levels);
         TCHECK(d.storage == V9X_R3D_ABI_TEXTURE_CPU &&
                levels[0].width == (v9x_u32)sizes[i][0] &&
                levels[0].height == (v9x_u32)sizes[i][1]);
         /* What a card whose largest is 2048 is given, shape kept. */
+        printf("  LARGE: fit gpu\\n");
         v9x_gl_tex_fit(&t, 0ul, &d, levels, 2048ul);
         TCHECK(levels[0].width == 2048ul &&
                levels[0].height ==
                    (i == 0u ? 1024ul : 2048ul));
         /* And the software rasterizer. */
+        printf("  LARGE: fit cpu\\n");
         v9x_gl_tex_fit_cpu(&t, 0u, &d, scratch);
         TCHECK(scratch[0].width == 512ul &&
                scratch[0].height == (i == 0u ? 256ul : 512ul));
+        printf("  LARGE: release\\n");
         v9x_gl_textures_release(&t);
         TCHECK(outstanding == 0l);
     }
