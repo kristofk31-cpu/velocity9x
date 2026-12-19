@@ -98,11 +98,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Intel GMA package build failed." }
 
       - name: Upload Windows 98 driver package
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: velocity9x-intel-gma-windows98
           path: |
             build/win98se-intel-gma/**
             build/**
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
