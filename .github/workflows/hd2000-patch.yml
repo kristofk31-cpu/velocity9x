@@ -1,0 +1,29 @@
+name: HD 2000 patch checks
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  patch-and-host-tests:
+    runs-on: windows-latest
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply HD 2000 patch
+        shell: pwsh
+        run: |
+          git apply --check velocity9x-hd2000-0102.patch
+          git apply velocity9x-hd2000-0102.patch
+
+      - name: Check repository structure
+        shell: pwsh
+        run: ./scripts/check-tree.ps1
+
+      - name: Build and run host tests with MSVC
+        shell: pwsh
+        run: ./scripts/build-host-msvc.ps1
