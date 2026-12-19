@@ -2611,9 +2611,9 @@ v9x_u32 v9x_gl_prim_tnl_screen(const V9X_R3D_TNL_CONSTANTS *constants,
         return 0ul;
     }
     edge[0] = 2.0f * (rect[0] - vx) / vw - 1.0f;
-    edge[1] = 2.0f * (rect[1] - vy) / vh - 1.0f;
+    edge[1] = 1.0f - 2.0f * (rect[1] - vy) / vh;
     edge[2] = 2.0f * (rect[2] - vx) / vw - 1.0f;
-    edge[3] = 2.0f * (rect[3] - vy) / vh - 1.0f;
+    edge[3] = 1.0f - 2.0f * (rect[3] - vy) / vh;
     if (z_low > z_high) {
         z_low = frame->depth_far;
         z_high = frame->depth_near;
