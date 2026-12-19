@@ -1,0 +1,89 @@
+name: Build Intel GMA 950 / HD 2000 Windows 98 package
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-intel-gma.yml"
+      - "Desktop.rar"
+      - "scripts/**"
+      - "src/**"
+      - "include/**"
+      - "packaging/**"
+      - "tests/**"
+      - "tools/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract supplied Windows 98 DDK and Open Watcom tools
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath "Desktop.rar")) {
+            throw "Desktop.rar is missing from the repository root."
+          }
+          $inputRoot = Join-Path $env:RUNNER_TEMP "velocity9x-inputs"
+          New-Item -ItemType Directory -Force -Path $inputRoot | Out-Null
+          & 7z x "Desktop.rar" "-o$inputRoot" -y
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract Desktop.rar." }
+
+          $wcc = Get-ChildItem -LiteralPath $inputRoot -Filter wcc.exe -File -Recurse |
+            Select-Object -First 1
+          $ml = Get-ChildItem -LiteralPath $inputRoot -Filter ML.EXE -File -Recurse |
+            Where-Object { $_.FullName -match '[\\/]bin[\\/]win98[\\/]ML\.EXE$' } |
+            Select-Object -First 1
+          if (-not $wcc) { throw "wcc.exe was not found in Desktop.rar." }
+          if (-not $ml) { throw "Windows 98 DDK bin\win98\ML.EXE was not found." }
+
+          $env:WATCOM = Split-Path (Split-Path $wcc.FullName -Parent) -Parent
+          $env:DDK_ROOT = Split-Path (Split-Path (Split-Path $ml.FullName -Parent) -Parent) -Parent
+          "WATCOM=$env:WATCOM" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DDK_ROOT=$env:DDK_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "PATH=$env:WATCOM\binnt64;$env:WATCOM\binnt;$env:PATH" |
+            Out-File -FilePath $env:GITHUB_ENV -Append
+
+          $required = @(
+            "$env:WATCOM\binnt\wcc.exe",
+            "$env:WATCOM\binnt\wasm.exe",
+            "$env:WATCOM\binnt\wlink.exe",
+            "$env:WATCOM\binnt64\wdump.exe",
+            "$env:WATCOM\binnt64\wdis.exe",
+            "$env:WATCOM\lib286\win\clibc.lib",
+            "$env:DDK_ROOT\lib\win98\DIBENG.LIB",
+            "$env:DDK_ROOT\bin\win98\ML.EXE",
+            "$env:DDK_ROOT\bin\LINK.EXE",
+            "$env:DDK_ROOT\inc\win98\VMM.INC",
+            "$env:DDK_ROOT\inc\win98\MINIVDD.INC"
+          )
+          $missing = @($required | Where-Object { -not (Test-Path -LiteralPath $_) })
+          if ($missing.Count) { throw "Archive is missing required inputs: $($missing -join ', ')" }
+          Write-Host "Open Watcom and Windows 98 DDK inputs verified."
+
+      - name: Initialize MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Build Intel GMA package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\scripts\build-active-package.ps1 -Family intel-gma -DdkRoot $env:DDK_ROOT -BuildId "gha-$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw "Intel GMA package build failed." }
+
+      - name: Upload Windows 98 driver package
+        uses: actions/upload-artifact@v4
+        with:
+          name: velocity9x-intel-gma-windows98
+          path: |
+            packaging/output/intel-gma/**
+            build/**
+          if-no-files-found: error
+          retention-days: 30
