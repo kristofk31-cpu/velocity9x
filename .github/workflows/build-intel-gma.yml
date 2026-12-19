@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -149,3 +149,33 @@ jobs:
             build/**
           if-no-files-found: error
           retention-days: 30
+
+      - name: Prepare release archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = "build\win98se-intel-gma"
+          if (-not (Test-Path -LiteralPath $package)) { throw "Intel GMA package output is missing." }
+          $archive = "build\velocity9x-intel-gma-windows98.zip"
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath $archive -CompressionLevel Optimal
+          if ((Get-Item -LiteralPath $archive).Length -lt 100000) { throw "Release archive is unexpectedly small." }
+          Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Format-List
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.9.0
+          name: Velocity9x 1.9.0
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: false
+          body: |
+            First published Intel graphics package for Velocity9x 1.9.0.
+
+            **Target:** Intel GMA 950 / Intel HD Graphics 2000
+            **Operating system:** Windows 98 Second Edition
+
+            The ZIP contains the built driver package and its accompanying installer, settings, and diagnostic files. Read INSTALL.TXT before installing and keep RECOVER.TXT available.
+          files: build/velocity9x-intel-gma-windows98.zip
