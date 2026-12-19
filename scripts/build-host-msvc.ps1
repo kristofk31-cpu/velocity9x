@@ -20,7 +20,7 @@ if ($cl -and $cl.Source -notmatch '\\VC\\Tools\\MSVC\\') {
     $cl = $null
 }
 if (-not $cl) {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} `
+    $vswhere = Join-Path [Environment]::GetFolderPath('ProgramFilesX86') `
         "Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Path -LiteralPath $vswhere) {
         $vsRoot = & $vswhere -latest -products * `
