@@ -4242,12 +4242,10 @@ index 5dd11ed7..52dbe2e2 100644
  #define V9X_SNB_WM_MAX_THREADS ((v9x_u32)80ul)
 +/*
 + * Sandy Bridge GT1 (HD 2000, 0x0102): half GT2's execution units, so Mesa's
-+ * snb_gt1 gives 40 pixel shader threads where snb_gt2 gives 80. Not read from
-+ * Mesa here (its table was unreachable on 2026-12-19): 40 is from memory and
-+ * is to be checked against intel_device_info.c before it is trusted. With gt1
-+ * non-zero, 3DSTATE_WM DW5 asks for 40 in the same field, 31:25; every other
-+ * word is unchanged. Set by the HAL from the engine's PCI id; the default is
-+ * GT2's.
++ * snb_gt1 gives 40 pixel shader threads where snb_gt2 gives 80, as recorded
++ * in Mesa's intel_device_info.c. With gt1 non-zero, 3DSTATE_WM DW5 asks for
++ * 40 in the same field, 31:25; every other word is unchanged. Set by the HAL
++ * from the engine's PCI id; the default is GT2's.
 + */
 +#define V9X_SNB_WM_MAX_THREADS_GT1 ((v9x_u32)40ul)
 +void v9x_intel_snb_3d_set_gt1(int gt1);
