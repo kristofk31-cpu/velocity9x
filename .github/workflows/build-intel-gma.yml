@@ -37,10 +37,13 @@ jobs:
           $wcc = Get-ChildItem -LiteralPath $inputRoot -Filter wcc.exe -File -Recurse |
             Select-Object -First 1
           $ml = Get-ChildItem -LiteralPath $inputRoot -Filter ML.EXE -File -Recurse |
-            Where-Object { $_.FullName -match '[\\/]bin[\\/]win98[\\/]ML\.EXE$' } |
             Select-Object -First 1
           if (-not $wcc) { throw "wcc.exe was not found in Desktop.rar." }
-          if (-not $ml) { throw "Windows 98 DDK bin\win98\ML.EXE was not found." }
+          if (-not $ml) {
+            Write-Host "Archive contents:"
+            Get-ChildItem -LiteralPath $inputRoot -File -Recurse | ForEach-Object { Write-Host $_.FullName }
+            throw "ML.EXE was not found anywhere in Desktop.rar."
+          }
 
           $env:WATCOM = Split-Path (Split-Path $wcc.FullName -Parent) -Parent
           $env:DDK_ROOT = Split-Path (Split-Path (Split-Path $ml.FullName -Parent) -Parent) -Parent
