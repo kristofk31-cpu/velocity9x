@@ -16,6 +16,13 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The 16-bit family tables are included here only for host-side data checks.
+ * Their Watcom calling-convention keyword has no meaning in the MSVC host
+ * executable; the stand-in functions below are never called through it. */
+#if defined(_MSC_VER) && !defined(__pascal)
+#define __pascal
+#endif
+
 /* The vm family's set_mode slot (hw16.h). Defined for every table here:
  * a family that does not name the hook leaves it zero. */
 #define V9X_HW16_SET_MODE
