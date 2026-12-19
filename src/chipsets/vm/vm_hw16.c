@@ -73,11 +73,28 @@ extern unsigned long v9x_vbe_vram_reported;
 /* ddi.c: the device the PCI scan matched. */
 extern const V9X_HW16_DEVICE *v9x_hw16_active_device(void);
 
+/* MSVC builds only the host-test harness. Keep virtual-device port
+ * accesses inert there; the real Win9x driver uses the Open Watcom
+ * instructions below. */
+#if defined(_MSC_VER)
+static unsigned short v9x_vm_word_in(unsigned short port)
+{
+    (void)port;
+    return 0u;
+}
+
+static void v9x_vm_word_out(unsigned short port, unsigned short value)
+{
+    (void)port;
+    (void)value;
+}
+#else
 static unsigned short v9x_vm_word_in(unsigned short port);
 #pragma aux v9x_vm_word_in = "in ax,dx" parm [dx] value [ax] \
     modify exact [ax]
 static void v9x_vm_word_out(unsigned short port, unsigned short value);
 #pragma aux v9x_vm_word_out = "out dx,ax" parm [dx] [ax] modify exact []
+#endif
 
 /* What the first mode set found; kept for every later one and for the
  * diagnostics. */
