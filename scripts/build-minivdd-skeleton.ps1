@@ -538,12 +538,24 @@ if ($LASTEXITCODE -ne 0) {
     throw "The Windows 98 DDK assembler failed to build the mini-VDD skeleton."
 }
 
+# The DDK's LINK 5.60 rejects a command line past about 128 characters (L1022,
+# "response line too long"). Absolute paths under a CI checkout such as
+# D:\a\velocity9x\velocity9x\build\minivdd32 run to ~300, so link from the
+# output directory with bare file names.
 $linkerArguments = @(
-    "/VXD", "/NOD", $objectPath, "/IGNORE:4078", "/IGNORE:4039",
-    "/OUT:$vxdPath", "/MAP:$mapPath", "/DEF:$definitionFile"
+    "/VXD", "/NOD", (Split-Path -Leaf $objectPath), "/IGNORE:4078",
+    "/IGNORE:4039", "/OUT:$(Split-Path -Leaf $vxdPath)",
+    "/MAP:$(Split-Path -Leaf $mapPath)",
+    "/DEF:$(Split-Path -Leaf $definitionFile)"
 )
-& $linker @linkerArguments
-if ($LASTEXITCODE -ne 0) {
+Push-Location -LiteralPath $outputDir
+try {
+    & $linker @linkerArguments
+    $linkerExit = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+if ($linkerExit -ne 0) {
     throw "The Windows 98 DDK linker failed to create the mini-VDD skeleton."
 }
 
