@@ -1637,6 +1637,9 @@ static int emit_intel_3d_stream(void)
 
 int main(int argc, char **argv)
 {
+    /* Flush each test's diagnostics immediately so a crashing test is
+     * identifiable in CI instead of losing all buffered stdout. */
+    (void)setvbuf(stdout, NULL, _IONBF, 0);
     if (argc == 2 && strcmp(argv[1], "--emit-intel-3d-stream") == 0) {
         return emit_intel_3d_stream();
     }
