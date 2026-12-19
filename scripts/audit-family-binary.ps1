@@ -119,8 +119,13 @@ if ($image -notmatch "DIBENG") {
 $codeAttributeLines = @($image -split "`r?`n" |
     Where-Object { $_ -match '^\s*CODE\s*\|' })
 if ($codeAttributeLines.Count -eq 0) {
-    Write-Output "=== wdump -a -e output for $driverPath ==="
-    Write-Output $image
+    # Write-Host bypasses the caller success-output pipeline, which the build
+    # orchestrator captures for its own status handling. Preserve the real dump.
+    Write-Host "=== BEGIN wdump -a -e output for $driverPath ==="
+    foreach ($dumpLine in ($image -split "`r?`n")) {
+        Write-Host $dumpLine
+    }
+    Write-Host "=== END wdump -a -e output ==="
     throw "The Win16 DDI dump has no CODE segment attribute line; raw dump is printed above."
 }
 foreach ($attributeLine in $codeAttributeLines) {
