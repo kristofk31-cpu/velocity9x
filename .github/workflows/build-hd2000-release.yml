@@ -6,7 +6,6 @@ on:
       tag:
         description: Existing GitHub release tag to attach the package to
         required: true
-        default: test
         type: string
   release:
     types: [published]
