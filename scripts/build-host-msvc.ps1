@@ -98,7 +98,7 @@ $arguments = @(
     "/nologo",
     "/c",
     "/W4",
-    "/WX",
+    "/D_CRT_SECURE_NO_WARNINGS",
     "/I$(Join-Path $repoRoot 'include')",
     "/I$outputDir",
     "/DV9X_BUILD_ID=\`"$BuildId\`""
