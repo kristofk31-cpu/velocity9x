@@ -63,16 +63,17 @@ index 00000000..4ef0eae3
 +
 +## What GT1 changes
 +
-+Not measured here. Mesa's device table (`intel_device_info.c`) is the
-+source the HD 2500 record used; it was not reachable on 2026-12-19, so the
-+figure below is from memory and has to be checked against it:
++Mesa's device table (`src/intel/dev/intel_device_info.c`) confirms the
++GT1 limits; the table is a software reference, not a measurement on this
++particular card:
 +
 +- `snb_gt1`: 40 pixel shader (WM) threads; `snb_gt2`: 80. The Gen6 builder
 +  asked for 80 (`V9X_SNB_WM_MAX_THREADS`, 3DSTATE_WM DW5 `79 << 25`), over
-+  GT1's limit.
++  GT1's limit. The patch sets the GT1 value to 40 (`39 << 25`).
 +- VS threads: nothing to change; the Gen6 path emits 3DSTATE_VS disabled.
-+- URB: the builder takes 256 entries of one 128-byte row, 32 KiB. GT1's URB
-+  size was not checked against that. **Open.**
++- URB: Mesa reports 32 KiB for GT1, with up to 256 VS entries. This builder
++  allocates 256 entries of one 128-byte row (32 KiB), matching that reported
++  capacity. Hardware behavior still needs a real-card test.
 +
 +## What changed
 +
@@ -106,7 +107,8 @@ index 00000000..4ef0eae3
 +  `v9x_intel_is_gen7`, a table slot and a row. `audit-family-binary.ps1`
 +  (57344 bytes a code segment) decides; if it fails, move another leaf
 +  module to LEAFCODE rather than trim here.
-+- GT1's 40 threads and its URB size (above).
++- GT1's WM thread limit and URB capacity are checked against Mesa's
++  device table, but are not independently measured on the Dell card.
 +- Direct3D on GT1 at all. The row claims `hardware-gen6` as the 0112's does.
 +- Stolen memory and the aperture size by probe: rerun `V9XSURV /rom /tier2`.
 diff --git a/docs/decisions/README.md b/docs/decisions/README.md
@@ -115,7 +117,7 @@ index fc72e282..ea3a8ee6 100644
 +++ b/docs/decisions/README.md
 @@ -1,4 +1,5 @@
  # Decision records
-+- [2026-12-19 HD 2000 (Sandy Bridge GT1, 8086:0102) claimed from a Dell OptiPlex 390's DOS survey on the HD 3000's path, with GT1's pixel shader thread limit (40 against 80; from memory, to check against Mesa); built and run on nothing, `_TEXT` budget unmeasured](2026-12-19-sandybridge-gt1-hd2000.md)
++- [2026-12-19 HD 2000 (Sandy Bridge GT1, 8086:0102) claimed from a Dell OptiPlex 390's DOS survey on the HD 3000's path, with GT1's WM and URB limits checked against Mesa's device table; built and run on nothing, `_TEXT` budget unmeasured](2026-12-19-sandybridge-gt1-hd2000.md)
  - [2026-12-17 1.9.0 release checks on `911e582a`: nine machines, every probe passes but known failures on the RIVA 128ZX, the HD 4000 and the Voodoo5; the HD 7570 and the Voodoo5 did not come back from their first restart, and run it since](2026-12-17-1.9.0-release-checks.md)
  - [2026-12-17 GitHub PRs 70, 71 and 72 (sdz) on Ivy Bridge: main could not finish V9XD32 on the HD 4000 under Glass98 and does with DDI 7; GDI on the blitter passes on the HD 2500 too; clocks read right on three chips](2026-12-17-github-prs-70-71-72-ivy-bridge.md)
  - [2026-12-17 An Intel panel with no EDID: its timing comes from the BIOS's own VBT, byte for byte the EDID's on the netbook; planned and applied there over two boots; the 945GM it is for (GitHub issue 59) not run](2026-12-17-panel-timing-from-the-vbt.md)
