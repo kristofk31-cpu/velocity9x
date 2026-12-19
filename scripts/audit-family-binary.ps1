@@ -117,7 +117,7 @@ if ($image -notmatch "DIBENG") {
 # an internal far call is fixed up to a real selector at load time, and a
 # MOVEABLE segment may be moved afterwards, leaving that selector stale.
 $codeAttributeLines = @($image -split "`r?`n" |
-    Where-Object { $_ -match '^\s*CODE\s*\|' })
+    Where-Object { $_ -match '\bCODE\s*\|' })
 if ($codeAttributeLines.Count -eq 0) {
     # Write-Host bypasses the caller success-output pipeline, which the build
     # orchestrator captures for its own status handling. Preserve the real dump.
@@ -170,8 +170,8 @@ if ($codeAttributeLines.Count -ne $expectedCodeSegmentCount) {
 if ($image -notmatch "DATA\s*\|\s*FIXED\s*\|\s*(SHARE\s*\|\s*)?PRELOAD\s*\|\s*READWRITE") {
     throw "The Win16 DDI data segment is not fixed and preloaded."
 }
-if ($image -notmatch "(?m)^DISPLAY\s+unknown ordinal 0000$") {
-    throw "The Win16 DDI internal module name is not DISPLAY."
+if ($image -notmatch "(?m)^\s*0:\s+DISPLAY\s*$") {
+    throw "The Win16 DDI resident module name is not DISPLAY."
 }
 # GDI loads the display driver before USER exists, so a single USER import
 # makes the module unloadable and Windows falls back to the INF's 4-bpp
