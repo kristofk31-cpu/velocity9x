@@ -33,7 +33,7 @@ new file mode 100644
 index 00000000..4ef0eae3
 --- /dev/null
 +++ b/docs/decisions/2026-12-19-sandybridge-gt1-hd2000.md
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,77 @@
 +# Intel HD Graphics 2000 (Sandy Bridge GT1, 8086:0102): the HD 3000's path with GT1's pixel shader limit
 +
 +Date: 2026-12-19. Status: **claimed from one DOS survey; built and run on
@@ -4236,7 +4236,7 @@ diff --git a/include/velocity9x/intel_snb_3d.h b/include/velocity9x/intel_snb_3d
 index 5dd11ed7..52dbe2e2 100644
 --- a/include/velocity9x/intel_snb_3d.h
 +++ b/include/velocity9x/intel_snb_3d.h
-@@ -141,6 +141,17 @@ v9x_status v9x_intel_snb_sf(struct v9x_hsw_batch *batch, v9x_u8 outputs,
+@@ -141,6 +141,15 @@ v9x_status v9x_intel_snb_sf(struct v9x_hsw_batch *batch, v9x_u8 outputs,
   *       Barycentric Interpolation Mode 15:10 (Gen7's encoding).
   */
  #define V9X_SNB_WM_MAX_THREADS ((v9x_u32)80ul)
